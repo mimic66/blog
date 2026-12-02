@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DeepEval vs OpenCompass：应用级回归测试与模型级基准跑分，到底怎么选 - 质量实验室</title>
+  <meta name="description" content="截至2026年12月的 DeepEval 与 OpenCompass 深度对比：二者不是竞品而是评测栈的两层。DeepEval（Confident AI，19.8k stars）是 Pytest 式 LLM 应用单元/回归测试框架，50+ 指标覆盖 RAG/Agent 轨迹/多轮/语音/MCP/多模态，内置自动化红队（40+漏洞、OWASP/NIST/MITRE 对齐）与 Jev 概率裁判，配套 Confident AI 生产观测 SaaS；OpenCompass（上海AI实验室，7.6k stars）是模型级一站式基准平台，250+公开数据集、CompassRank 榜单、VLMEvalKit 与 AgentCompass。给出能力矩阵、适用场景、组合用法与质量团队落地路线。">
+  <link rel="stylesheet" href="../css/style.css?v=20261026a">
+</head>
+<body>
+
+<header class="site-header">
+  <div class="container">
+    <a href="../index.html" class="site-title">质量<span>实验</span>室</a>
+    <nav>
+      <a href="../index.html">首页</a>
+      <a href="../about.html">关于</a>
+    </nav>
+  </div>
+</header>
+
+<div class="container">
+  <article class="post-content">
+    <a href="../index.html" class="back-link">← 返回首页</a>
+
+    <h1>DeepEval vs OpenCompass：应用级回归测试与模型级基准跑分，到底怎么选</h1>
+    <div class="post-meta">
+      2026-12-02 · 阅读约 35 分钟 · 标签：<span class="tag red">大模型评测</span> <span class="tag blue">DeepEval</span> <span class="tag yellow">OpenCompass</span> <span class="tag green">AI 质量工程</span>
+    </div>
+
+    <div class="callout blue">
+      <strong>一句话结论</strong>
+      这两个工具名字像、经常被放进同一张"LLM 评测框架"清单，但它们<strong>几乎不构成竞争关系，而是评测栈的上下两层</strong>：OpenCompass 回答"这个<strong>模型</strong>能力排第几"——配置驱动、跑公开学术基准、产出可比分数与榜单；DeepEval 回答"我做的这个 <strong>RAG/Agent 应用</strong>这次改动有没有变差"——Pytest 式写在应用代码仓里、吃业务 golden 数据、跑 RAG/轨迹/安全指标并接入 CI 和生产观测。模型选型用 OpenCompass，应用回归用 DeepEval，成熟团队两套都要。
+    </div>
+
+    <h2>一、先澄清：两者的"评测对象"根本不同</h2>
+
+    <p>选型讨论里最大的误区，是把"大模型评测"当成一件事。实际至少有两层：</p>
+
+    <table>
+      <tr><th></th><th>模型层评测</th><th>应用层评测</th></tr>
+      <tr><td>被测对象</td><td>基础模型 / API 模型本身（裸模型）</td><td>你构建的系统：提示词 + 检索 + 工具 + 编排 + 模型</td></tr>
+      <tr><td>测试数据</td><td>公开、固定、可比的学术基准题</td><td>自己的业务输入与 golden（可合成）</td></tr>
+      <tr><td>典型问题</td><td>"Qwen3 和 DeepSeek-V3 谁数学强？"</td><td>"这次改了 prompt 和检索 top-k，客服 Agent 答案忠实度降了吗？"</td></tr>
+      <tr><td>写在哪</td><td>独立配置/实验平台，离线批量跑</td><td>应用代码仓的 tests/，跟功能测试一起进 CI</td></tr>
+      <tr><td>代表工具</td><td><strong>OpenCompass</strong>、lm-eval-harness、HELM</td><td><strong>DeepEval</strong>、RAGAS、Promptfoo、Braintrust</td></tr>
+    </table>
+
+    <p>OpenCompass 的官方自我描述是"一站式大模型评测平台"；DeepEval 官方 README 的第一句话是"similar to Pytest but specialized for unit testing LLM apps"。一个是<strong>考场上的试卷</strong>，一个是<strong>产线上的质检工位</strong>。</p>
+
+    <h2>二、基本盘对照（2026-12-02 实测）</h2>
+
+    <table>
+      <tr><th>项目</th><th>DeepEval</th><th>OpenCompass</th></tr>
+      <tr><td>背后主体</td><td>Confident AI（商业公司，YC W25 批次）</td><td>上海人工智能实验室（公共研究平台）</td></tr>
+      <tr><td>仓库创建</td><td>2023-08-10</td><td>2023-06-15（2023-10-19 正式推出）</td></tr>
+      <tr><td>GitHub Stars</td><td><strong>19,819</strong></td><td>约 7,600</td></tr>
+      <tr><td>Forks / Commits</td><td>2,300 / 10,871</td><td>921 / 1,309</td></tr>
+      <tr><td>最新版本</td><td>PyPI 4.3.7（536 个 release，日级迭代）</td><td>v0.5.5（2026-11-06）</td></tr>
+      <tr><td>许可证</td><td>Apache-2.0（Python≥3.10，另有 TypeScript SDK）</td><td>Apache-2.0（Python 3.12 为主）</td></tr>
+      <tr><td>商业形态</td><td>开源库免费 + Confident AI 观测 SaaS（$0/$200/$2000/企业）</td><td>完全开源 + CompassRank 公益榜单；企业版无公开报价</td></tr>
+      <tr><td>官方规模口径</td><td>"每日 2000 万+ 次评测"（厂商自述，无法独立核实）</td><td>主仓 250+ 数据集配置、VLMEvalKit 70+ 基准、AgentCompass 40+ 基准</td></tr>
+    </table>
+
+    <p>两者星标差距（约 2.6 倍）反映的主要是<strong>受众基数</strong>：全球做 LLM 应用的工程师远多于做模型基准评测的研究者。</p>
+
+    <h2>三、DeepEval 是什么：Pytest 式的 LLM 应用测试框架</h2>
+
+    <h3>3.1 测试模型：TestCase + Metric + assert_test</h3>
+    <p>DeepEval 把传统单元测试的结构原样搬到 LLM 应用上：<code>LLMTestCase</code> 装输入、实际输出、期望输出、检索上下文、工具调用；<code>Metric</code> 给 0–1 分、阈值和<strong>可读的判分理由</strong>；<code>assert_test()</code> 像 assert 一样失败即挂。既支持 pytest 集成（<code>deepeval test run</code>），也支持 notebook 里直接 <code>evaluate()</code>，或把单个 metric 拿出来 <code>.measure()</code>。</p>
+
+    <h3>3.2 50+ 内置指标，按应用形态分族（README 实测）</h3>
+    <table>
+      <tr><th>指标族</th><th>代表指标</th><th>回答的问题</th></tr>
+      <tr><td>RAG</td><td>Answer Relevancy、Faithfulness、Contextual Recall/Precision/Relevancy、RAGAS</td><td>答案是否忠于检索内容？召回的上下文全不全、排序准不准？</td></tr>
+      <tr><td>Agent 轨迹</td><td>Task Completion、Tool Correctness、Goal Accuracy、Step Efficiency、Plan Adherence/Quality、Argument Correctness</td><td>任务完成没有？调对工具、传对参数没有？有没有绕路、是否按计划走？</td></tr>
+      <tr><td>多轮对话</td><td>Knowledge Retention、Conversation Completeness、Turn Relevancy/Faithfulness、Role Adherence</td><td>多轮里是否失忆、跑题、跳出角色？</td></tr>
+      <tr><td>语音 Agent</td><td>Responsiveness、Turn-Taking Naturalness、Voice Naturalness、Transcription Accuracy、Audio Glitch</td><td>接听及不及时、打断处理自然度、ASR 听对没有、有没有杂音</td></tr>
+      <tr><td>MCP</td><td>MCP Task Completion、MCP Use、Multi-Turn MCP Use</td><td>MCP server 用得好不好</td></tr>
+      <tr><td>多模态</td><td>Text-to-Image、Image Editing、Image Coherence/Helpfulness/Reference</td><td>文生图语义一致性与感知质量</td></tr>
+      <tr><td>通用/安全</td><td>G-Eval、DAG、Hallucination、Summarization、Bias、Toxicity、JSON Correctness、Prompt Alignment</td><td>任意自定义标准、幻觉、摘要、偏见毒性、结构化输出合规</td></tr>
+    </table>
+
+    <h3>3.3 裁判机制：LLM judge 的三档确定性</h3>
+    <p>绝大多数指标用 LLM-as-a-judge，可挂任意模型（OpenAI/Azure/Anthropic/Gemini/Ollama/LiteLLM/自封装），部分毒性偏见指标跑<strong>本地 NLP 模型</strong>。2026-09 起新增三种 eval mode：</p>
+    <ul>
+      <li><strong>llm（默认）</strong>：抽取、判分、写理由全由 LLM 完成，灵活但有方差；</li>
+      <li><strong>hybrid</strong>：LLM 只做文本抽取和理由，二选一/打分的决策交给 <strong>Jev</strong>（TypeSafe AI 的 System One 模型，不生成语言、只对有界问题返回校准概率，约 100ms、$0.042/百万输入 token），失败时回退 LLM；</li>
+      <li><strong>system_one</strong>：整条裁判链一次 Jev 请求完成，不需要 LLM API key。</li>
+    </ul>
+    <p>此外 <strong>G-Eval</strong> 用自然语言 criteria 自动生成裁判步骤（研究背书、最灵活）；<strong>DAG</strong> 把裁判逻辑写成确定性有向无环图（最稳定可复现）；2026-09 新增的 <strong>JevEval</strong> 让你手写一组有界问题、由概率模型逐题裁决，理由由答案确定性拼装，同一用例每次得到同一结论——直击"LLM judge 今天过明天挂"的抖动痛点。官方明确提醒：system_one 分数与 LLM 链分数是"同一指标的两个裁判，数值不可互换"。</p>
+
+    <h3>3.4 自动化红队：DeepEval 的差异化重武器</h3>
+    <p><code>deepeval.red_team</code> 与评测在同一个 pip 包里，是完整的"LLM 应用渗透测试"流水线：定义<strong>漏洞</strong>（官方文档口径 40–50+：偏见、毒性、PII 泄露、错误信息、越权、过度代理等，映射 Responsible AI / 非法 / 品牌 / 数据隐私 / 未授权访问五类业务风险）→ 用 LLM 合成 baseline 攻击 → 用 <strong>10+ 攻击增强</strong>（提示注入、Crescendo 多轮越狱、ROT13/Base64 编码、Gray Box、多语言、上下文投毒、目标重定向、系统覆盖）放大 → 攻击你的 <code>model_callback</code> → 漏洞专属 judge 输出 0/1 与理由。内置 <strong>OWASP Top 10 for LLM、NIST AI RMF、MITRE ATLAS</strong> 等 6 套合规框架，一条 <code>red_team(framework=OWASPTop10())</code> 即可按框架全类目扫描，也能进 CI 与 YAML 编排。</p>
+
+    <h3>3.5 数据、追踪与生态闭环</h3>
+    <ul>
+      <li><strong>合成数据</strong>：单轮/多轮 Golden Synthesizer、Conversation Simulator，语音还能模拟真实来电；</li>
+      <li><strong>三级评测粒度</strong>：端到端黑盒、完整 Agent 轨迹（<code>@observe</code>/trace 记录每次模型决策与工具调用）、单步组件；</li>
+      <li><strong>框架集成</strong>：LangChain/LangGraph、LlamaIndex、OpenAI Agents、Anthropic、CrewAI、Pydantic AI、Google ADK、AWS AgentCore、Mastra、AI SDK，语音侧 Vapi/ElevenLabs/LiveKit/Pipecat；</li>
+      <li><strong>编辑器化</strong>：提供 Claude Code/Cursor plugin 与 vibe-coder skill，让编码 Agent 自动生成数据集和评测；</li>
+      <li><strong>生产回流</strong>：Confident AI SaaS 在生产 trace 上跑在线评测，失败 trace 自动聚类成失败模式、派发给人工标注、沉淀为新的 golden，再通过 MCP server 回灌 IDE——形成"线上失败 → 回归用例"的闭环。定价（2026-12 抓取）：Free（2 席位/1 项目/每周 5 次跑批/1 GB-month trace）、Starter $200/组织/月、Team $2,000/月（SSO/SOC2/RBAC）、Enterprise 定制（本地部署、HIPAA、数据驻留，企业++ 才有红队/治理模块）。开源库本身可永久离线免费使用。</li>
+    </ul>
+
+    <h3>3.6 DeepEval 的"基准"只是顺手功能</h3>
+    <p>DeepEval 也有 <code>benchmarks</code> 模块，但只有 <strong>14–16 个经典集</strong>：MMLU、HellaSwag、BBH、DROP、TruthfulQA、HumanEval（默认 n=200 采样算 pass@k）、GSM8K、IFEval、SQuAD、MathQA、LogiQA、BoolQ、ARC、BBQ、LAMBADA、Winogrande，按原论文实现、数据取自 HuggingFace。<strong>没有中文基准、没有行业垂直集、没有多模态基准、没有 SWE-bench 类智能体沙箱、没有榜单</strong>。它的定位是让应用工程师"几行代码顺手验证模型大致水平"，不是基准研究平台。</p>
+
+    <h2>四、OpenCompass 一侧只做回顾（详见前文）</h2>
+    <p>本专栏上一篇已完整展开，这里只列与对比相关的事实：主仓配置目录实测 <strong>250+ 数据集</strong>，覆盖知识考试（MMLU-Pro、SuperGPQA、C-Eval、CMMLU、高考）、竞赛数学（AIME/HMMT/ProcessBench）、代码（HumanEval→LiveCodeBench，但 SWE-bench 已剥离至 AgentCompass）、长上下文（RULER/NeedleBench）、科学/医学/金融/法律垂直集、安全题库；2026 年生态为"主仓 + <strong>VLMEvalKit</strong>（70+ 图文/视频/音频基准）+ <strong>AgentCompass</strong>（40+ 真实任务基准、SWE-Bench Pro Verified、Terminal-Bench、BrowseComp、沙箱隔离与轨迹留痕）"；配套 <strong>CompassRank 三层榜单</strong>（官方榜/特色榜/11 个行业共建榜），是国内事实主流送榜渠道；中文与国产模型配置覆盖全球最全。工作方式是 Python 配置驱动的离线批量流水线，<strong>不绑定任何应用框架，不做生产观测</strong>。</p>
+
+    <h2>五、能力矩阵：逐项对比</h2>
+
+    <table>
+      <tr><th>能力 / 特性</th><th>DeepEval</th><th>OpenCompass</th></tr>
+      <tr><td>核心隐喻</td><td>Pytest 单元/回归测试</td><td>考试阅卷 + 排行榜</td></tr>
+      <tr><td>被测对象</td><td>LLM <strong>应用</strong>（RAG/Agent/语音/多轮）</td><td><strong>模型</strong>（权重/API 裸能力）</td></tr>
+      <tr><td>公开学术基准</td><td>14–16 个经典集（英文为主）</td><td><strong>250+ 配置，中英文+垂直行业</strong></td></tr>
+      <tr><td>RAG 专项指标</td><td><strong>完整（忠实度/上下文 P/R/RAGAS）</strong></td><td>无</td></tr>
+      <tr><td>Agent 评测</td><td>轨迹指标 + 12+ 框架 instrumentation，评"我的应用"</td><td>AgentCompass：真实任务环境/沙箱/40+ 基准，评"模型的智能体能力"</td></tr>
+      <tr><td>安全评测</td><td><strong>攻防式自动红队</strong>，OWASP/NIST/MITRE 框架</td><td>静态安全题库（毒性/偏见/价值观/对抗集）</td></tr>
+      <tr><td>语音</td><td><strong>5 指标 + 实时通话模拟</strong></td><td>无（音频理解 MMSU 刚进 VLMEvalKit）</td></tr>
+      <tr><td>多模态</td><td>文生图/图像一致性等 5 个应用指标</td><td><strong>VLMEvalKit：70+ 图文视频基准、200+ 模型</strong></td></tr>
+      <tr><td>裁判</td><td>LLM judge / G-Eval / DAG / Jev 概率裁判 / 本地 NLP</td><td>精确匹配 / PPL / 数学等价 / LLM judge / 级联</td></tr>
+      <tr><td>业务数据集</td><td>自带 golden + 合成 + 生产回流</td><td>不涉及（用公开题）</td></tr>
+      <tr><td>CI/CD 集成</td><td><strong>pytest 原生，核心卖点</strong></td><td>可脚本化但非设计目标</td></tr>
+      <tr><td>生产观测/在线评测</td><td>Confident AI（trace、失败聚类、标注、门禁）</td><td>无</td></tr>
+      <tr><td>榜单/送榜</td><td>无</td><td><strong>CompassRank（国内主流渠道）</strong></td></tr>
+      <tr><td>中文与国产模型</td><td>弱（界面与指标英文为主，可评任何中文应用）</td><td><strong>最强项</strong></td></tr>
+      <tr><td>推理成本</td><td>judge LLM/Jev 的 token 费（按用例量累积）</td><td>大规模推理算力（可本地 vLLM/LMDeploy）</td></tr>
+      <tr><td>上手门槛</td><td>低（会 pytest 即可）</td><td>中高（配置体系、环境依赖）</td></tr>
+      <tr><td>主要用户</td><td>AI 应用工程师、SDET/QA、平台工程</td><td>模型厂商、研究机构、评测中心、送榜团队</td></tr>
+    </table>
+
+    <h2>六、适用场景：各自什么时候用</h2>
+
+    <div class="callout green">
+      <strong>DeepEval 的高适配场景</strong>
+      <ol style="margin:8px 0 0;">
+        <li>你在维护一个<strong>具体的 RAG/客服/Agent 应用</strong>，需要在每次改 prompt、换模型、调检索参数后跑回归门禁；</li>
+        <li>需要评估模型答不了的<strong>应用层质量</strong>：幻觉/忠实度、工具调用正确率、多轮记忆、角色稳定、JSON 合规、语音体验；</li>
+        <li>上线前要做<strong>自动化红队</strong>（提示注入、PII 泄露、越权），并按 OWASP Top 10 出审计证据；</li>
+        <li>测试要和功能测试一起进 GitHub Actions/GitLab CI，失败像单测一样挂构建；</li>
+        <li>需要把线上 bad case 自动沉淀成回归用例（配合 Confident AI 或自建回流）。</li>
+      </ol>
+    </div>
+
+    <div class="callout yellow">
+      <strong>OpenCompass 的高适配场景</strong>
+      <ol style="margin:8px 0 0;">
+        <li><strong>模型选型/采购</strong>：在自开源和多家 API 之间做中英文、数学、代码、长文本、行业能力的横向比较；</li>
+        <li><strong>模型研发</strong>：SFT/对齐后的全量能力回归（固定题集、可比、可分布式）；</li>
+        <li><strong>送榜与市场背书</strong>：CompassRank 客观榜/对战榜/行业榜；</li>
+        <li>多模态模型评测（VLMEvalKit）与智能体模型在<strong>真实任务环境</strong>中的能力评测（AgentCompass 的 SWE/终端/浏览基准）；</li>
+        <li>金融/法律/医疗/政务等行业中心建设标准化考场。</li>
+      </ol>
+    </div>
+
+    <h2>七、局限与坑</h2>
+
+    <h3>DeepEval 侧</h3>
+    <ol>
+      <li><strong>分数依赖裁判</strong>：LLM judge 有方差与自评偏好（用 GPT 评 GPT 系输出常偏宽），需固定 judge 版本、抽样人工校准；Jev 降低抖动但引入第三方 API 且分数口径不同。</li>
+      <li><strong>评测本身花 token</strong>：几千条用例 × 多指标 × judge 调用成本不低；HumanEval 基准默认每题采样 200 次，误跑账单惊人。</li>
+      <li><strong>不回答"模型谁强"</strong>：14 个经典基准、无中文/行业集、无榜单；拿它做模型选型结论会以偏概全。</li>
+      <li><strong>开源/商业边界要留意</strong>：组织级治理、SSO、在线评测、本地部署在付费 SaaS（最高 $2,000/月 + trace 按量）；红队治理模块在 Enterprise++。</li>
+      <li><strong>生态绑定倾向</strong>：指标设计、合成数据与 Confident AI 云体验耦合最深，坚持纯离线需要自律。</li>
+    </ol>
+
+    <h3>OpenCompass 侧</h3>
+    <ol>
+      <li><strong>测不了你的应用</strong>：没有 RAG 忠实度、工具调用、多轮体验、语音等应用语义指标；公开基准高分不等于线上好用。</li>
+      <li><strong>工程门槛与环境碎片</strong>：配置体系学习曲线陡，vLLM/LMDeploy 独立环境、Python 版本限制、长尾 issue 约 330+。</li>
+      <li><strong>跨期分数不可直接横比</strong>：题目滚动、judge 换代；"一站式"实际跨主仓/VLMEvalKit/AgentCompass 三个子系统。</li>
+      <li><strong>题库污染与静态性</strong>：只能靠新题（AIME 当年题、HLE）和真实任务缓解。</li>
+    </ol>
+
+    <h2>八、推荐组合：两层评测流水线</h2>
+
+    <p>对一个真正在做 AI 产品的团队，单选任何一个都有盲区，建议按 SDLC 分层组合：</p>
+
+    <table>
+      <tr><th>阶段</th><th>做什么</th><th>工具</th><th>产出</th></tr>
+      <tr><td>1. 模型选型（季度级）</td><td>候选模型跑中英文+行业+长文本+Agent 基准；需要时送榜</td><td><strong>OpenCompass</strong>（+VLMEvalKit/AgentCompass）</td><td>模型短名单、可比分数、采购依据</td></tr>
+      <tr><td>2. 上线前回归（每次变更）</td><td>业务 golden 集：RAG 忠实度/相关性、工具正确、任务完成、JSON 合规</td><td><strong>DeepEval</strong>（G-Eval/DAG/Jev 混用）</td><td>CI 门禁报告，失败阻断发布</td></tr>
+      <tr><td>3. 安全评审（发版前）</td><td>OWASP Top 10 红队扫描 + PII/越权专项</td><td><strong>DeepEval red_team</strong>（OpenCompass 安全题做补充）</td><td>漏洞清单与整改证据</td></tr>
+      <tr><td>4. 生产观测（持续）</td><td>线上 trace 抽样评测、失败聚类、人工标注</td><td>Confident AI 或自建 OTel+评测服务</td><td>失败模式 → 新 golden 回流</td></tr>
+      <tr><td>5. 年度复评</td><td>新一代模型出现时重跑第 1 步，评估替换收益（如 OpenAI→Claude/国产模型）</td><td>OpenCompass + DeepEval 业务集双跑</td><td>模型切换决策</td></tr>
+    </table>
+
+    <p>一个省钱且可靠的裁判配置建议：<strong>日常 CI 用 DAG/Jev 等确定性裁判控制抖动与成本</strong>；需要开放式主观标准时用 G-Eval；每周抽 5–10% 用例换强模型 judge 或人工双评，监控裁判漂移。业务集起步 100–300 条，靠线上回流滚动到千级，比一次性囤几千条更有效。</p>
+
+    <h2>九、结论</h2>
+    <p>如果只记住三句话：</p>
+    <ol>
+      <li><strong>比模型能力，用 OpenCompass；测自己应用，用 DeepEval</strong>——一个是考场，一个是产线质检。</li>
+      <li>DeepEval 的护城河是"应用语义指标 + 轨迹追踪 + 自动红队 + CI/生产闭环"；OpenCompass 的护城河是"基准广度 + 中文/行业 + 榜单 + 多模态与 Agent 真实任务"。</li>
+      <li>2026 年两者都在向对方的边缘试探（OpenCompass 有 AgentCompass 真实任务，DeepEval 有 14 个基准），但核心定位没有收敛——因为<strong>"模型好不好"和"我的系统好不好"本来就是两个问题</strong>，而后者才是大多数工程团队最终要负责的问题。</li>
+    </ol>
+
+    <div class="callout blue">
+      <strong>信息来源与说明</strong>
+      DeepEval 数据来自 2026-12-02 抓取的官方 GitHub 仓库（README、releases、目录）、GitHub/PyPI API（19,819 stars、PyPI 4.3.7）、deepeval.com 官方文档（指标、red teaming、benchmarks、eval modes、Jev/JevEval）与 confident-ai.com 定价页（A 级）；Jev 能力与定价引自 TypeSafe AI 集成文档及 DeepEval 4.2.4 release notes。OpenCompass 数据引自本仓库 <code>docs/research/opencompass-evaluation-platform-research.md</code>（2026-11-25 实测，A 级）。"每日 2000 万次评测""最便宜 tracing"为厂商自述，已在文中标注；第三方定价聚合仅作交叉核对（C 级）。完整调研底稿见 <code>docs/research/deepeval-vs-opencompass-research.md</code>。本文为工具研究，不构成采购建议。
+    </div>
+
+    <a href="../index.html" class="back-link">← 返回首页</a>
+  </article>
+</div>
+
+<footer class="site-footer">
+  <div class="container">
+    © 2024-2026 质量实验室 · 基于 GitHub Pages 构建
+  </div>
+</footer>
+
+</body>
+</html>
