@@ -35,7 +35,7 @@
 
 ### 第 1 步：读一读脚本，当一次"小导演"（约 20 分钟）
 
-1. 和爸爸妈妈一起，先读小朋友专属的电影小书：`docs/video/shanghai-love-3min-kids-screenplay.md`（有拼音、有"找一找"小游戏，读完就知道整部电影讲什么）。
+1. 和爸爸妈妈一起，先读小朋友专属的电影小书：`docs/video/shanghai-love-3min-kids-screenplay.md`（有拼音、有"找一找"小游戏，读完就知道整部电影讲什么）。只想先听故事的话，可以读连续故事版：`docs/video/shanghai-love-3min-kids-story.md`。
 2. 再打开给大人看的制作脚本 `shanghai-love-3min.md`，数一数三个故事。
 3. 想一想：你心里每个画面是什么样子的？
 4. 记住两个主角：穿浅灰卫衣的爸爸、穿明黄色外套扎马尾的 6 岁小女孩。
